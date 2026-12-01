@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "Réunions",
+  "short_name": "Réunions",
+  "description": "Préparer mes réunions : ce que je dois dire, sur quoi mettre les gens d'accord, un chrono pendant et le compte-rendu après.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#c8175d",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
