@@ -89,6 +89,7 @@ form.addf input:focus{border-style:solid;border-color:var(--hi);outline:none;bac
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}
 .btn{min-height:46px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:0 16px;cursor:pointer;font-weight:600;font-size:15px}
 .btn.pri{background:var(--hi);border-color:var(--hi);color:var(--card)}
+.btns.small{margin-top:-4px}.btns.small .btn{min-height:40px;font-size:14px;padding:0 12px}
 .btn.danger{color:var(--no);border-color:var(--no);background:transparent}
 /* liste */
 a.card{display:block;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px;color:inherit;text-decoration:none}
@@ -147,8 +148,7 @@ pre.cr{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border:1
 #sync::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mute);margin-right:6px}
 #sync.ok::before{background:var(--ok)}#sync.warn::before{background:var(--warn)}
 :focus-visible{outline:3px solid var(--hi);outline-offset:2px}
-#toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,160px);background:var(--ink);color:var(--bg);padding:10px 10px 10px 16px;border-radius:12px;display:flex;gap:12px;align-items:center;transition:transform .2s;max-width:calc(100vw - 32px);z-index:6;min-height:48px}
-body.hasqc #toast{bottom:86px}
+#toast{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translate(-50%,-160px);cursor:pointer;background:var(--ink);color:var(--bg);padding:10px 10px 10px 16px;border-radius:12px;display:flex;gap:12px;align-items:center;transition:transform .2s;max-width:calc(100vw - 32px);z-index:6;min-height:48px}
 #toast.show{transform:translate(-50%,0)}
 #toast button{flex:none;white-space:nowrap;background:var(--bg);color:var(--ink);border:0;border-radius:8px;padding:8px 12px;font-weight:600;font-size:14px;cursor:pointer;min-height:38px}
 #toast button[hidden]{display:none}
@@ -315,7 +315,8 @@ function live(m){
 
 // ---------- Annuler / toast ----------
 let undoSnap=null,toastT=0;
-function toast(msg,undoable){$('#tmsg').textContent=msg;$('#undo').hidden=!undoable;if(!undoable)undoSnap=null;$('#toast').classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>$('#toast').classList.remove('show'),5000)}
+function toast(msg,undoable){$('#tmsg').textContent=msg;$('#undo').hidden=!undoable;if(!undoable)undoSnap=null;$('#toast').classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>$('#toast').classList.remove('show'),undoable?5000:3000)}
+$('#toast').addEventListener('click',e=>{if(e.target.id!=='undo')$('#toast').classList.remove('show')});
 function snap(m,msg){undoSnap={id:m.id,v:JSON.parse(JSON.stringify(m))};toast(msg,true)}
 $('#undo').onclick=()=>{if(undoSnap){const{id,v}=undoSnap;undoSnap=null;M[id]=norm(v);pend[id]='put';saveLocal();route();flush()}$('#toast').classList.remove('show')};
 
@@ -480,28 +481,45 @@ function vPrep(m){
   h('div',{class:'btns'},btn('Envoyer l’ordre du jour',()=>share(invit(m),m.titre),''),btn('Passer en mode réunion →',()=>go(m.id,'live',true),'pri'))
  ];
 }
+function resetChrono(m){
+ snap(m,'Chrono remis à zéro.');
+ m.chrono=null;m.faite=false;m.odj.forEach(x=>{delete x.reel;x.done=false});save(m,true);
+}
 function chronoBox(m){
  const c=m.chrono;
  if(!c||c.end)return h('section',{class:'sec chr',id:'chr'},
   c&&c.end?h('p',{class:'tip'},`Réunion terminée en ${Math.round((c.end-c.start)/6e4)} min (prévu : ${m.duree}).`)
           :h('p',{class:'tip'},'Lance le chrono au début : il te dit quand passer au point suivant. L’écran reste allumé.'),
-  h('div',{class:'btns'},c&&c.end?btn('Reprendre le chrono',()=>{c.end=null;m.faite=false;save(m,true)}):
+  h('div',{class:'btns'},c&&c.end?[btn('Reprendre le chrono',()=>{c.end=null;m.faite=false;save(m,true)}),btn('Remettre à zéro',()=>resetChrono(m),'danger')]:
    btn('▶ Démarrer la réunion',()=>{m.chrono={start:Date.now(),idx:0,at:Date.now(),end:null};m.odj.forEach(x=>{delete x.reel;x.done=false});save(m,true)},'pri')));
- const now=Date.now(),it=m.odj[c.idx],el=now-c.at,tot=now-c.start,plan=(it&&+it.min||0)*6e4,lateT=tot>m.duree*6e4;
- return h('section',{class:'sec chr',id:'chr'},
+ const it=m.odj[c.idx],plan=(it&&+it.min||0)*6e4;
+ const box=h('section',{class:'sec chr',id:'chr'},
   h('div',{class:'cl'},it?`Point ${c.idx+1} sur ${m.odj.length}`:'Ordre du jour terminé'),
   h('div',{class:'cur'},it?it.t:'Discussion libre, puis on conclut'),
-  h('div',{class:'t'+(plan&&el>plan?' over':'')},mmss(el),plan?h('small',{},` / ${it.min} min`):null),
-  plan?bar(el/plan,el>plan?'over':''):null,
-  h('div',{class:'tot'+(lateT?' over':'')},`Depuis le début : ${mmss(tot)} sur ${m.duree} min${lateT?' — tu dépasses':''}`),
-  h('div',{class:'btns'},it?btn(c.idx+1<m.odj.length?'Point suivant ›':'Dernier point fini ✓',()=>nextItem(m),'pri'):null,btn('Terminer la réunion',()=>endMeeting(m),it?'':'pri')));
+  h('div',{class:'t',id:'chrT'},h('span',{id:'chrEl'}),plan?h('small',{},` / ${it.min} min`):null),
+  plan?h('div',{class:'bar',id:'chrBar'},h('i',{})):null,
+  h('div',{class:'tot',id:'chrTot'}),
+  h('div',{class:'btns'},it?btn(c.idx+1<m.odj.length?'Point suivant ›':'Dernier point fini ✓',()=>nextItem(m),'pri'):null,btn('Terminer la réunion',()=>endMeeting(m),it?'':'pri')),
+  h('div',{class:'btns small'},c.idx>0?btn('‹ Point précédent',()=>prevItem(m)):null,btn('Remettre à zéro',()=>resetChrono(m),'danger')));
+ tickChrono(m,box);
+ return box;
 }
+// Mise à jour en place chaque seconde (on ne remplace plus les boutons : un appui ne peut plus « tomber dans le vide »)
+function tickChrono(m,root){
+ const c=m.chrono;if(!c||c.end||!root)return;
+ const q=s=>root.querySelector(s);
+ const now=Date.now(),it=m.odj[c.idx],el=now-c.at,tot=now-c.start,plan=(it&&+it.min||0)*6e4,lateT=tot>m.duree*6e4;
+ const e=q('#chrEl');if(e)e.textContent=mmss(el);
+ const t=q('#chrT');if(t)t.classList.toggle('over',!!plan&&el>plan);
+ const b=q('#chrBar');if(b){b.classList.toggle('over',el>plan);b.firstChild.style.width=Math.min(100,Math.round(el/plan*100))+'%'}
+ const o=q('#chrTot');if(o){o.textContent=`Depuis le début : ${mmss(tot)} sur ${m.duree} min${lateT?' — tu dépasses':''}`;o.classList.toggle('over',lateT)}
+}
+function prevItem(m){const c=m.chrono;if(!c||c.idx<1)return;c.idx--;const it=m.odj[c.idx];if(it){it.done=false;delete it.reel}c.at=Date.now();save(m,true)}
 function nextItem(m){const c=m.chrono,it=m.odj[c.idx];if(it){it.reel=Math.max(1,Math.round((Date.now()-c.at)/6e4));it.done=true}c.idx++;c.at=Date.now();save(m,true)}
 function endMeeting(m){
  const c=m.chrono,it=m.odj[c.idx];
  if(it&&!it.done){it.reel=Math.max(1,Math.round((Date.now()-c.at)/6e4));it.done=true}
  c.end=Date.now();m.faite=true;save(m);go(m.id,'apres',true);
- toast('Réunion terminée. Note les actions et envoie le compte-rendu.');
 }
 function vLive(m){
  const c=m.chrono,running=c&&!c.end,out=[];
@@ -594,7 +612,7 @@ function render(){
  requestAnimationFrame(()=>document.querySelectorAll('textarea.field').forEach(grow));
 }
 setInterval(()=>{
- if(cur&&tab==='live'){const m=M[cur];if(m&&m.chrono&&!m.chrono.end){const n=$('#chr');if(n&&!n.contains(document.activeElement))n.replaceWith(chronoBox(m))}}
+ if(cur&&tab==='live'){const m=M[cur];if(m&&m.chrono&&!m.chrono.end)tickChrono(m,$('#chr'))}
 },1000);
 document.addEventListener('visibilitychange',()=>{
  if(document.visibilityState==='visible'){if(cur&&tab==='live'&&M[cur]&&M[cur].chrono&&!M[cur].chrono.end)wake();load()}
