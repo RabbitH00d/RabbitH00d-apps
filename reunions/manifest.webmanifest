@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Réunions",
   "short_name": "Réunions",
-  "description": "Préparer mes réunions : ce que je dois dire, sur quoi mettre les gens d'accord, un chrono pendant et le compte-rendu après.",
+  "description": "Réunions d'asso : boîte à sujets, notes par sujet, qui fait quoi, qui est intéressé, récap WhatsApp.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",
